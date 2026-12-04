@@ -3,10 +3,10 @@ title: "LI 衣柜与 MA 菜单的显示名来源机制（menuName / label 回退
 category: avatar
 knowledge_level: applied
 status: active
-source: "lilxyzw/lilycalInventory 1.5.2 与 nadena.dev/modular-avatar 1.18.7 源码实测 + 真实头像批量改名实操（2026-11-09）"
+source: "lilxyzw/lilycalInventory 1.5.2 与 nadena.dev/modular-avatar 1.18.7 源码实测 + 真实头像批量改名实操（2026-11-09）；modular-avatar 1.19.1 三层保险复核与商业资产实测（2026-12-04）"
 source_type: community
-version: 1.0
-last_review: 2026-11-09
+version: 1.1
+last_review: 2026-12-04
 confidence: High
 tags:
   - avatar
@@ -150,6 +150,56 @@ _useLabel |= !string.IsNullOrEmpty(_prop_label.stringValue);
 
 [FACT, 2026-11-09] 判断方法：看组件是否出现「使用自定义名称」一类勾选项（勾了才是 label 模式），或直接读序列化数据里的 `label` 字段值，**不要靠 Inspector 显示内容反推**。
 
+### 3.3 补了 label 之后 Inspector 仍显示 GameObject 名（2026-12 复核补充）
+
+[FACT, 2026-12-04] **只写 `label`、不写 `Control.name`，会出现「Inspector 看起来没生效」的现象** —— 这不是没写进去，而是显示层的开关状态问题。
+
+源码 `MenuItemGUI.cs` 的执行顺序（MA 1.18.7 / 1.19.1 一致）：
+
+```csharp
+// L301：_useLabel 是编辑器会话内的缓存状态，不是持久化字段
+_useLabel |= !string.IsNullOrEmpty(_prop_label.stringValue);
+
+// L303-322
+if (!_useLabel) { EditorGUILayout.PropertyField(_name, ...);        }  // ← GO 名
+else            { EditorGUILayout.PropertyField(_prop_label, ...); }  // ← label
+```
+
+关键在于 `_useLabel` **写在 `|=` 左侧、且只在 `OnGUI` 执行时才会被 label 值置位**。如果组件的 `_useLabel` 初值为 `false`，那么在首次绘制到该行之前，UI 走的就是 `_name` 分支。**序列化数据里 label 明明有中文，Inspector 却显示英文 GameObject 名**，正是这个原因。
+
+#### 三个字段各自的读取者（完整对照）
+
+| 字段 | YAML 位置（缩进） | 谁读它 | 只写这一处的后果 |
+|---|---|---|---|
+| `Control.name` | MA 块内 `Control:` 下 4 空格 | VRC SDK 侧缓存 | MA 编译菜单时被 `label` 覆盖 → VRChat 内菜单不变 |
+| `ModularAvatarMenuItem.label` | MA 块**顶层** 2 空格，`isSaved` 之后 | MA 编译 VRChat 菜单（L120-122） | Inspector 可能仍显示 GO 名（见上文 `_useLabel`） |
+| GameObject `m_Name` | GameObject 块 2 空格 | Inspector 显示层 | VRChat 内菜单依赖 label 回退，改这里只影响显示 |
+
+[FACT, 2026-12-04] **实测结论：三层同时写才稳。** 一次真实 BOOTH 资产（67 个 MA 菜单项 × 10 个 prefab，共 672 条）的完整验证过程：
+
+| 版本 | 改了什么 | 结果 |
+|---|---|---|
+| v1 | 只写 `Control.name` | ❌ VRChat 内仍是英文（编译时被 label 覆盖） |
+| v2 | 只写 `label` | ❌ Inspector 仍显示英文（`_useLabel` 未置位） |
+| v3 | 三层全写 | ✅ Inspector 显示中文，**上传进 VRChat 世界后菜单也显示中文、功能正常** |
+
+#### 一个容易被忽略的序列化事实
+
+[FACT, 2026-12-04] 原作者创建 MA 菜单项时若从未填过 label，**YAML 里根本不会有 `label:` 这一行** —— Unity 对空字符串字段不做序列化。
+
+实测：该资产 67 个 MA 块，`label` 字段出现 **0 次**。
+
+所以做法不是「替换某行」，而是**新增一行**：
+
+```python
+# 在 isSaved 之后插入（label 是 ModularAvatarMenuItem 顶层字段，L319）
+body = re.sub(r'(?m)^(  isSaved: \d+)$', r'\1\n  label: ' + 中文, body, count=1)
+```
+
+用「替换」的思路会找不到目标行而静默失败。
+
+> MA MenuItem 组件 GUID（可用于定位）：`3b29d45007c5493d926d2cd45a489529`
+
 ---
 
 ## 4. 正确改法：写字段，不动 GameObject
@@ -273,9 +323,32 @@ menuName[2] = '第二套衣服'
 | 其中 label 为空、靠 GameObject 名显示 | 71 / 76 |
 | 被 `.anim` path 引用的候选改名目标 | 15 个（必须避开） |
 
-**结论：绝大多数菜单项的 label 都是空的**，所以看起来「菜单里全是英文 GameObject 名」。给它们补 label 即可全部本地化，GameObject 名一个都不用动。
+**结论：绝大多数菜单项的 label 都是空的**，所以看起来「菜单里全是英文 GameObject 名」。
+
+给它们补 label 即可本地化 VRChat 内的菜单显示，**GameObject 名不必动**（避免 §4.2 的动画风险）。
+
+> ⚠️ **但补 label 之后，Inspector 的「名称」框可能仍显示英文** —— 那是 §3.3 的 `_useLabel` 显示层缓存问题，不代表写入失败。**验证要看序列化数据或 VRChat 实机，不要看 Inspector**。
 
 > 单例实测，规模数字仅供估算参考，不同作者的头像差异可能很大。
+
+### 7.1 第二次实测（2026-12-04，MA 1.19.1）
+
+[FACT, 2026-12-04] 另一个商业资产（BOOTH `Slinger-スリンガー-` v1.3）：
+
+| 范围 | 数量 |
+|---|---|
+| 该资产是否含 C# 脚本 | **0 个** |
+| 独立 `.asset` 菜单资产 | **0 个** |
+| prefab 内 TextMesh / UI Text / TMP | **0 处** |
+| MA 菜单项（ModularAvatarMenuItem） | **67 个 × 10 个 prefab = 672 条** |
+| 其中 label 字段在 YAML 里存在 | **0 个**（全部省略） |
+| 被 `.anim` `path:` **完整节点**引用的候选改名目标 | 1 个（`SLINGER`，251 处） |
+
+**这条数据说明了另一种情况**：一个完全没有代码 UI 的纯模型资产，菜单仍然存在且需要本地化。判断「有没有东西可汉化」不能只看脚本数量。
+
+**同时印证了 §4.3 的做法**：该资产扫描了 3251 条 `path:` 字段，`SLINGER` 有 251 处完整节点引用（不可改），其余 66 个菜单项 **0 处**（安全）。
+
+> 补充：子串匹配会误报。`DB_cock` 用 `in path` 会匹配到 `.../DB_cock_xxx/...` 这类别的节点，必须 `target in path.split('/')`。
 
 ---
 

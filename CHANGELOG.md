@@ -8,7 +8,16 @@
 
 ## [Unreleased]
 
-- 暂无待发布的变更。
+### Added
+- Hybrid 域新页 `concepts/hybrid/offline-unitypackage-editing.md`（贡献：@LinnnnYue）：**离线编辑 unitypackage 与 prefab（不开 Unity）**。`.unitypackage` = gzip + tar(ustar) 容器、prefab = 纯文本 YAML，因此可脚本化批量改动。内容涵盖「先判断有没有东西可改」的决策树、解包与 guid↔pathname 映射、多文档 YAML 分块解析（classId 1/4/114）、改名前查动画绑定（完整节点匹配，非子串）、**重打包 5 项硬指标**（tar magic `b'ustar '` 空格、gzip XFL=4 / OS=0、条目类型、三件套齐全、全量去 BOM）、以及「文件写对 ≠ Unity 读到 ≠ Inspector 显示 ≠ 实机正常」的四层验证铁律。
+
+### Changed
+- `entities/avatar/menu-display-name-resolution.md` 升至 v1.1（MA **1.19.1** 复核）：
+  - **新增 §3.3「补了 label 之后 Inspector 仍显示 GameObject 名」**：说明 `_useLabel` 是 Editor 会话内缓存状态，`label` 有值但 Inspector 仍显示英文属显示层现象而非写入失败；给出 `Control.name` / `label` / GameObject `m_Name` 三者各自读取者的完整对照表，并附「只写单层 → 两层 → 三层全写」的三版实测结果（第三版最终在 VRChat 实机确认菜单中文且功能正常）。
+  - **新增序列化事实**：作者从未填过 label 时 YAML 里**不存在** `label:` 行（实测 67 个 MA 块 0 次出现），因此做法是「新增一行」而非「替换」，用替换思路会静默失败。
+  - **新增 §7.1 第二次实测**：一个 0 脚本 / 0 独立 asset / 0 TextMesh 的纯模型资产仍有 67 个 MA 菜单项（×10 prefab = 672 条），说明「有没有脚本」不能作为判定可本地化内容的唯一依据；同时补充 `path:` 子串匹配会误报（`DB_cock` 命中 `.../DB_cock_xxx/...`），须 `split('/')` 后比对。
+  - 修正 §7 原结论措辞：补 label 可改 VRChat 内显示，但 Inspector 可能仍显示英文，验证要看序列化数据或实机。
+- 索引同步：`concepts/hybrid/index.md` 登记新页；`entities/avatar/index.md` 更新 menu-display-name-resolution 条目为 v1.1。
 
 ## [v5.0.2] - 2026-11-10 — 显示名机制新页 + 索引同步 + 目录版本号对齐
 
