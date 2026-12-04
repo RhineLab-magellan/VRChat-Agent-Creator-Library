@@ -57,6 +57,7 @@ updated: 2026-07-12
 | **[player-world-trigger-bridge.md](player-world-trigger-bridge.md)** ⭐NEW 2026-07-12 | **Player↔World 区域/碰撞/粒子观测桥** — Trigger / Physics Collision / Particle | 首轮综合入库（以正文分层标记为准） |
 | **[avatar-world-contact-bridge.md](avatar-world-contact-bridge.md)** ⭐NEW 2026-07-12 | **Avatar↔World Contact / Dynamics 桥接边界** | 首轮综合入库（以正文分层标记为准） |
 | **[avatar-world-sync-model.md](avatar-world-sync-model.md)** ⭐NEW 2026-07-12 | **Avatar↔World 同步模型** — Event / Owner / `[UdonSynced]` / Late Joiner | 首轮综合入库（以正文分层标记为准） |
+| **[offline-unitypackage-editing.md](offline-unitypackage-editing.md)** ⭐NEW 2026-12-04 | **离线编辑 unitypackage 与 prefab（不开 Unity）** — 容器格式、5 项打包硬指标、验证铁律 | 真实商业资产全链路实测 + Unity 原生导出字节级比对 |
 
 ---
 
